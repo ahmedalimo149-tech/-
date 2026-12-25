@@ -1,0 +1,518 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Global Hardened Helpers ----------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function memberPath(companyId, uid) {
+      return /databases/$(database)/documents/companies/$(companyId)/members/$(uid);
+    }
+
+    function hasMember(companyId) {
+      return isSignedIn() && exists(memberPath(companyId, request.auth.uid));
+    }
+
+    function getMemberRole(companyId) {
+      return get(memberPath(companyId, request.auth.uid)).data.role;
+    }
+
+    function isActiveMember(companyId) {
+      return hasMember(companyId) && get(memberPath(companyId, request.auth.uid)).data.status == 'active';
+    }
+
+    function isCompanyOwner(companyId) {
+      return isActiveMember(companyId) && getMemberRole(companyId) == 'owner';
+    }
+
+    function isManagerOrOwner(companyId) {
+      return isActiveMember(companyId) && (getMemberRole(companyId) in ['owner', 'manager']);
+    }
+
+    function canEditInventory(companyId) {
+      return isActiveMember(companyId) && (getMemberRole(companyId) in ['owner', 'manager', 'storekeeper']);
+    }
+
+    // ---------- Entity Validation Blueprints ----------
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'activeCompanyId', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && (!('activeCompanyId' in data) || (data.activeCompanyId is string && data.activeCompanyId.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserMembership(data) {
+      return data.keys().hasAll(['companyId', 'companyName', 'role', 'status', 'joinedAt', 'updatedAt'])
+        && data.keys().hasOnly(['companyId', 'companyName', 'role', 'status', 'joinedAt', 'updatedAt'])
+        && isValidId(data.companyId)
+        && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 120
+        && data.role in ['owner', 'manager', 'storekeeper', 'viewer']
+        && data.status in ['active', 'revoked']
+        && data.joinedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompany(data) {
+      return data.keys().hasAll(['name', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompanyMember(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'status', 'joinedAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'role', 'status', 'inviteCode', 'joinedAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['owner', 'manager', 'storekeeper', 'viewer']
+        && data.status in ['active', 'revoked']
+        && (!('inviteCode' in data) || isValidId(data.inviteCode))
+        && data.joinedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompanyInvite(data) {
+      return data.keys().hasAll(['companyId', 'companyName', 'role', 'createdBy', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['companyId', 'companyName', 'role', 'createdBy', 'status', 'usedBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.companyId)
+        && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 120
+        && data.role in ['manager', 'storekeeper', 'viewer']
+        && isValidId(data.createdBy)
+        && data.status in ['open', 'used', 'revoked']
+        && (!('usedBy' in data) || (data.usedBy is string && data.usedBy.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompanyClient(data) {
+      return data.keys().hasAll(['name', 'sortOrder', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'sortOrder', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.sortOrder is number
+        && isValidId(data.updatedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function getOptNum(data, field) {
+      return (field in data) ? data[field] : 0;
+    }
+
+    function isValidRecipeList(recipe) {
+      return recipe is list
+        && recipe.size() <= 15
+        && (
+          recipe.size() == 0
+          || (
+            recipe[0] is map
+            && recipe[0].keys().hasAll(['rawItemId', 'rawItemName', 'piecesPerUnit'])
+            && recipe[0].keys().hasOnly(['rawItemId', 'rawItemName', 'piecesPerUnit'])
+            && isValidId(recipe[0].rawItemId)
+            && recipe[0].rawItemName is string && recipe[0].rawItemName.size() >= 1 && recipe[0].rawItemName.size() <= 100
+            && recipe[0].piecesPerUnit is number && recipe[0].piecesPerUnit > 0
+          )
+        );
+    }
+
+    function isValidRawItem(data) {
+      return data.keys().hasAll(['clientId', 'category', 'name', 'unit', 'perBox', 'perCarton', 'totalInPieces', 'totalOutPieces', 'currentPieces', 'sortOrder', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['clientId', 'category', 'name', 'unit', 'perBox', 'perCarton', 'totalInPieces', 'totalOutPieces', 'totalReturnPieces', 'totalScrapPieces', 'currentPieces', 'minAlert', 'sortOrder', 'updatedBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.clientId)
+        && data.category in ['semi', 'supplies', 'packaging']
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.unit in ['قطعة', 'علبة', 'كرتونة']
+        && data.perBox is number && data.perBox >= 0
+        && data.perCarton is number && data.perCarton >= 0
+        && data.totalInPieces is number && data.totalInPieces >= 0
+        && data.totalOutPieces is number && data.totalOutPieces >= 0
+        && (!('totalReturnPieces' in data) || (data.totalReturnPieces is number && data.totalReturnPieces >= 0))
+        && (!('totalScrapPieces' in data) || (data.totalScrapPieces is number && data.totalScrapPieces >= 0))
+        && (!('minAlert' in data) || (data.minAlert is number && data.minAlert >= 0))
+        && data.currentPieces is number
+        && data.currentPieces >= (data.totalInPieces - data.totalOutPieces + getOptNum(data, 'totalReturnPieces') - getOptNum(data, 'totalScrapPieces') - 0.05)
+        && data.currentPieces <= (data.totalInPieces - data.totalOutPieces + getOptNum(data, 'totalReturnPieces') - getOptNum(data, 'totalScrapPieces') + 0.05)
+        && data.sortOrder is number
+        && isValidId(data.updatedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFinishedProduct(data) {
+      return data.keys().hasAll(['clientId', 'name', 'perBox', 'perCarton', 'totalProducedPieces', 'totalLoadedPieces', 'currentStockPieces', 'sortOrder', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['clientId', 'name', 'perBox', 'perCarton', 'totalProducedPieces', 'totalLoadedPieces', 'totalReturnedPieces', 'totalScrapPieces', 'currentStockPieces', 'recipe', 'sortOrder', 'updatedBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.clientId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.perBox is number && data.perBox >= 0
+        && data.perCarton is number && data.perCarton >= 0
+        && data.totalProducedPieces is number && data.totalProducedPieces >= 0
+        && data.totalLoadedPieces is number && data.totalLoadedPieces >= 0
+        && (!('totalReturnedPieces' in data) || (data.totalReturnedPieces is number && data.totalReturnedPieces >= 0))
+        && (!('totalScrapPieces' in data) || (data.totalScrapPieces is number && data.totalScrapPieces >= 0))
+        && (!('recipe' in data) || isValidRecipeList(data.recipe))
+        && data.currentStockPieces is number
+        && data.currentStockPieces == (data.totalProducedPieces - data.totalLoadedPieces + getOptNum(data, 'totalReturnedPieces') - getOptNum(data, 'totalScrapPieces'))
+        && data.sortOrder is number
+        && isValidId(data.updatedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFinishedLog(data) {
+      return data.keys().hasAll(['clientId', 'productId', 'productName', 'logType', 'qtyInput', 'unit', 'piecesCount', 'workDate', 'note', 'actorId', 'actorName', 'createdAt'])
+        && data.keys().hasOnly(['clientId', 'productId', 'productName', 'logType', 'qtyInput', 'unit', 'piecesCount', 'workDate', 'note', 'actorId', 'actorName', 'createdAt'])
+        && isValidId(data.clientId)
+        && isValidId(data.productId)
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 100
+        && data.logType in ['production', 'loading', 'return', 'scrap']
+        && data.qtyInput is number && data.qtyInput > 0
+        && data.unit in ['قطعة', 'علبة', 'كرتونة']
+        && data.piecesCount is number && data.piecesCount > 0
+        && data.workDate is string && data.workDate.size() == 10 && data.workDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.note is string && data.note.size() <= 240
+        && isValidId(data.actorId)
+        && data.actorId == request.auth.uid
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStockMovement(data) {
+      return data.keys().hasAll(['module', 'itemId', 'itemName', 'actionType', 'summary', 'deltaPieces', 'note', 'actorId', 'actorName', 'createdAt'])
+        && data.keys().hasOnly(['clientId', 'category', 'module', 'itemId', 'itemName', 'actionType', 'summary', 'deltaPieces', 'note', 'actorId', 'actorName', 'createdAt'])
+        && (!('clientId' in data) || (data.clientId is string && data.clientId.size() <= 128))
+        && (!('category' in data) || (data.category in ['semi', 'supplies', 'packaging', 'finished']))
+        && data.module in ['raw', 'finished', 'sarf', 'boxes', 'caps', 'bal']
+        && isValidId(data.itemId)
+        && data.itemName is string && data.itemName.size() >= 1 && data.itemName.size() <= 100
+        && data.actionType in ['receive', 'issue', 'return', 'scrap', 'produce', 'adjust', 'reset', 'create', 'loading']
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 240
+        && data.deltaPieces is number
+        && data.note is string && data.note.size() <= 240
+        && isValidId(data.actorId)
+        && data.actorId == request.auth.uid
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    // ---------- 1. Private User Profiles (PII Isolated) ----------
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'activeCompanyId', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // ---------- 2. User Workspace Memberships Index ----------
+    match /userWorkspaces/{userId}/memberships/{companyId} {
+      allow get: if isSignedIn() && isValidId(userId) && isValidId(companyId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidId(companyId)
+        && request.auth.uid == userId
+        && isValidUserMembership(incoming())
+        && incoming().companyId == companyId
+        && incoming().joinedAt == request.time
+        && incoming().updatedAt == request.time
+        && getAfter(memberPath(companyId, userId)).data.status == 'active'
+        && getAfter(memberPath(companyId, userId)).data.role == incoming().role;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidId(companyId)
+        && request.auth.uid == userId
+        && isValidUserMembership(incoming())
+        && incoming().companyId == existing().companyId
+        && incoming().joinedAt == existing().joinedAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['companyName', 'role', 'status', 'updatedAt']);
+      allow delete: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidId(companyId)
+        && request.auth.uid == userId;
+    }
+
+    // ---------- 3. Invites (Single-use role invites) ----------
+    match /invites/{inviteCode} {
+      allow get: if isVerifiedUser() && isValidId(inviteCode);
+      allow list: if isVerifiedUser() && existing().createdBy == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(inviteCode)
+        && isValidCompanyInvite(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isManagerOrOwner(incoming().companyId);
+      allow update: if isVerifiedUser()
+        && isValidId(inviteCode)
+        && isValidCompanyInvite(incoming())
+        && incoming().companyId == existing().companyId
+        && incoming().companyName == existing().companyName
+        && incoming().role == existing().role
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isManagerOrOwner(existing().companyId)
+            && existing().status == 'open'
+            && incoming().status == 'revoked'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          ||
+          (
+            existing().status == 'open'
+            && incoming().status == 'used'
+            && incoming().usedBy == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'usedBy', 'updatedAt'])
+            && existsAfter(memberPath(existing().companyId, request.auth.uid))
+          )
+        );
+      allow delete: if isVerifiedUser()
+        && isValidId(inviteCode)
+        && isManagerOrOwner(existing().companyId);
+    }
+
+    // ---------- 4. Companies & Subcollections ----------
+    match /companies/{companyId} {
+      allow get: if isSignedIn() && isValidId(companyId) && isActiveMember(companyId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(companyId)
+        && isValidCompany(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(memberPath(companyId, request.auth.uid));
+      allow update: if isVerifiedUser()
+        && isValidId(companyId)
+        && isValidCompany(incoming())
+        && isCompanyOwner(companyId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']);
+      allow delete: if false;
+
+      // Members subcollection
+      match /members/{memberId} {
+        allow get: if isSignedIn() && isValidId(companyId) && isValidId(memberId) && (memberId == request.auth.uid || isActiveMember(companyId));
+        allow list: if isSignedIn() && isActiveMember(companyId);
+        allow create: if isVerifiedUser()
+          && isValidId(companyId)
+          && isValidId(memberId)
+          && isValidCompanyMember(incoming())
+          && incoming().uid == memberId
+          && incoming().uid == request.auth.uid
+          && incoming().status == 'active'
+          && incoming().joinedAt == request.time
+          && incoming().updatedAt == request.time
+          && (
+            (
+              incoming().role == 'owner'
+              && !('inviteCode' in incoming())
+              && getAfter(/databases/$(database)/documents/companies/$(companyId)).data.ownerId == request.auth.uid
+            )
+            ||
+            (
+              'inviteCode' in incoming()
+              && get(/databases/$(database)/documents/invites/$(incoming().inviteCode)).data.status == 'open'
+              && get(/databases/$(database)/documents/invites/$(incoming().inviteCode)).data.companyId == companyId
+              && get(/databases/$(database)/documents/invites/$(incoming().inviteCode)).data.role == incoming().role
+              && getAfter(/databases/$(database)/documents/invites/$(incoming().inviteCode)).data.status == 'used'
+              && getAfter(/databases/$(database)/documents/invites/$(incoming().inviteCode)).data.usedBy == request.auth.uid
+            )
+          );
+        allow update: if isVerifiedUser()
+          && isValidId(companyId)
+          && isValidId(memberId)
+          && isValidCompanyMember(incoming())
+          && incoming().uid == existing().uid
+          && incoming().joinedAt == existing().joinedAt
+          && incoming().updatedAt == request.time
+          && (
+            (
+              isCompanyOwner(companyId)
+              && memberId != request.auth.uid
+              && incoming().role != 'owner'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'status', 'updatedAt'])
+            )
+            ||
+            (
+              isActiveMember(companyId)
+              && memberId == request.auth.uid
+              && incoming().role == existing().role
+              && incoming().status == existing().status
+              && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+            )
+          );
+        allow delete: if false;
+      }
+
+      // 4.1 Clients (شن تك / الريس / عملاء المصنع)
+      match /clients/{clientId} {
+        allow get: if isSignedIn() && isValidId(companyId) && isValidId(clientId) && isActiveMember(companyId);
+        allow list: if isSignedIn() && isActiveMember(companyId);
+        allow create: if isVerifiedUser()
+          && isValidId(companyId)
+          && isValidId(clientId)
+          && isValidCompanyClient(incoming())
+          && incoming().updatedBy == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && canEditInventory(companyId);
+        allow update: if isVerifiedUser()
+          && isValidId(companyId)
+          && isValidId(clientId)
+          && isValidCompanyClient(incoming())
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().updatedBy == request.auth.uid
+          && isManagerOrOwner(companyId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'sortOrder', 'updatedBy', 'updatedAt']);
+        allow delete: if isVerifiedUser() && isValidId(companyId) && isValidId(clientId) && isManagerOrOwner(companyId);
+      }
+
+      // 4.2 Unified Raw Material Items (نصف مصنع / مستلزمات / تعبئة وتغليف)
+      match /rawItems/{itemId} {
+        allow get: if isSignedIn() && isValidId(companyId) && isValidId(itemId) && isActiveMember(companyId);
+        allow list: if isSignedIn() && isActiveMember(companyId);
+        allow create: if isVerifiedUser()
+          && isValidId(companyId)
+          && isValidId(itemId)
+          && isValidRawItem(incoming())
+          && incoming().updatedBy == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && canEditInventory(companyId)
+          && exists(/databases/$(database)/documents/companies/$(companyId)/clients/$(incoming().clientId));
+        allow update: if isVerifiedUser()
+          && isValidId(companyId)
+          && isValidId(itemId)
+          && isValidRawItem(incoming())
+          && incoming().clientId == existing().clientId
+          && incoming().category == existing().category
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().updatedBy == request.auth.uid
+          && canEditInventory(companyId)
+          && (
+            (
+              isManagerOrOwner(companyId)
+              && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'unit', 'perBox', 'perCarton', 'totalInPieces', 'totalOutPieces', 'totalReturnPieces', 'totalScrapPieces', 'currentPieces', 'minAlert', 'sortOrder', 'updatedBy', 'updatedAt'])
+            )
+            ||
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly(['totalInPieces', 'totalOutPieces', 'totalReturnPieces', 'totalScrapPieces', 'currentPieces', 'updatedBy', 'updatedAt'])
+            )
+          );
+        allow delete: if isVerifiedUser() && isValidId(companyId) && isValidId(itemId) && isManagerOrOwner(companyId);
+      }
+
+      // 4.3 Packaging Warehouse Finished Products (مخزن التعبئة - رصيد للعرض فقط)
+      match /finishedProducts/{productId} {
+        allow get: if isSignedIn() && isValidId(companyId) && isValidId(productId) && isActiveMember(companyId);
+        allow list: if isSignedIn() && isActiveMember(companyId);
+        allow create: if isVerifiedUser()
+          && isValidId(companyId)
+          && isValidId(productId)
+          && isValidFinishedProduct(incoming())
+          && incoming().updatedBy == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && canEditInventory(companyId)
+          && exists(/databases/$(database)/documents/companies/$(companyId)/clients/$(incoming().clientId));
+        allow update: if isVerifiedUser()
+          && isValidId(companyId)
+          && isValidId(productId)
+          && isValidFinishedProduct(incoming())
+          && incoming().clientId == existing().clientId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().updatedBy == request.auth.uid
+          && canEditInventory(companyId)
+          && (
+            (
+              isManagerOrOwner(companyId)
+              && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'perBox', 'perCarton', 'totalProducedPieces', 'totalLoadedPieces', 'totalReturnedPieces', 'totalScrapPieces', 'currentStockPieces', 'recipe', 'sortOrder', 'updatedBy', 'updatedAt'])
+            )
+            ||
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly(['totalProducedPieces', 'totalLoadedPieces', 'totalReturnedPieces', 'totalScrapPieces', 'currentStockPieces', 'updatedBy', 'updatedAt'])
+            )
+          );
+        allow delete: if isVerifiedUser() && isValidId(companyId) && isValidId(productId) && isManagerOrOwner(companyId);
+      }
+
+      // 4.4 Packaging Warehouse Daily Logs (وارد من الصالة يوم بيومه & تم تحميله)
+      match /finishedLogs/{logId} {
+        allow get: if isSignedIn() && isValidId(companyId) && isValidId(logId) && isActiveMember(companyId);
+        allow list: if isSignedIn() && isActiveMember(companyId);
+        allow create: if isVerifiedUser()
+          && isValidId(companyId)
+          && isValidId(logId)
+          && isValidFinishedLog(incoming())
+          && incoming().createdAt == request.time
+          && canEditInventory(companyId)
+          && exists(/databases/$(database)/documents/companies/$(companyId)/finishedProducts/$(incoming().productId));
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      // 4.5 Stock Movements Audit Log (Immutable append-only)
+      match /movements/{movementId} {
+        allow get: if isSignedIn() && isValidId(companyId) && isValidId(movementId) && isActiveMember(companyId);
+        allow list: if isSignedIn() && isActiveMember(companyId);
+        allow create: if isVerifiedUser()
+          && isValidId(companyId)
+          && isValidId(movementId)
+          && isValidStockMovement(incoming())
+          && incoming().createdAt == request.time
+          && canEditInventory(companyId);
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+  }
+}

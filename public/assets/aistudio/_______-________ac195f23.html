@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f5132">
+<title>برامج المخزن</title>
+<style>
+:root{
+  --bg:#f3f6f4; --card:#ffffff; --ink:#12211b; --muted:#6c7f77;
+  --line:#e0e7e3; --accent:#0f5132; --accent2:#e7f2ec; --warn:#b3261e;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{
+  background:var(--bg); color:var(--ink); font-size:17px; line-height:1.45;
+  font-family:-apple-system,"SF Arabic","Geeza Pro","Segoe UI",Tahoma,"Noto Naskh Arabic",sans-serif;
+  padding-bottom:48px;
+}
+header{
+  position:sticky; top:0; z-index:20; background:#fff; border-bottom:1px solid var(--line);
+  padding:10px 14px 0;
+}
+.hrow{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+h1{font-size:19px;margin:0 0 2px;font-weight:800;letter-spacing:-.2px}
+#saved{font-size:12px;color:var(--muted);opacity:0;transition:opacity .25s}
+#saved.on{opacity:1}
+nav{display:flex;gap:6px;overflow-x:auto;padding:8px 0 0;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+.tab{
+  flex:0 0 auto; border:0; background:transparent; color:var(--muted);
+  font:inherit; font-size:15px; font-weight:700; padding:9px 12px 11px;
+  border-bottom:3px solid transparent; border-radius:8px 8px 0 0;
+}
+.tab.active{color:var(--accent); border-bottom-color:var(--accent); background:var(--accent2)}
+main{padding:12px 12px 0;max-width:640px;margin:0 auto}
+.panel{display:none}
+.panel.active{display:block}
+.card{
+  background:var(--card); border:1px solid var(--line); border-radius:16px;
+  padding:12px 12px 4px; margin-bottom:12px; box-shadow:0 1px 2px rgba(16,40,30,.04);
+}
+.card-head{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.card-head input.name{
+  flex:1; min-width:0; font:inherit; font-size:18px; font-weight:800; color:var(--ink);
+  border:0; border-bottom:1px dashed var(--line); background:transparent; padding:4px 2px;
+}
+.del{
+  border:0;background:transparent;color:#c0c9c4;font-size:22px;line-height:1;padding:2px 6px;border-radius:8px
+}
+.specs{display:flex;gap:10px;flex-wrap:wrap;margin:2px 0 8px;font-size:13px;color:var(--muted)}
+.specs label{display:flex;align-items:center;gap:5px}
+.specs input{
+  width:64px;font:inherit;font-size:14px;font-weight:700;color:var(--ink);text-align:center;
+  border:1px solid var(--line);border-radius:8px;padding:4px 2px;background:#fbfcfb
+}
+.row{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+.row .lbl{flex:1 1 auto;font-size:15px;font-weight:600;min-width:0}
+.field{display:flex;gap:6px;flex:0 0 auto}
+.field input{
+  width:96px;font:inherit;font-size:19px;font-weight:700;text-align:center;color:var(--ink);
+  border:1.5px solid var(--line);border-radius:11px;padding:8px 4px;background:#fff;
+  font-variant-numeric:tabular-nums;
+}
+.field input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(15,81,50,.10)}
+.field select{
+  font:inherit;font-size:14px;font-weight:700;color:var(--accent);background:var(--accent2);
+  border:1.5px solid #cfe2d8;border-radius:11px;padding:8px 6px;appearance:none;-webkit-appearance:none
+}
+.sub{font-size:13px;color:var(--muted);margin:-4px 0 8px}
+.out{
+  border-top:1px solid var(--line);margin-top:6px;padding:10px 0 8px;
+  display:grid;grid-template-columns:1fr 1fr;gap:8px;
+}
+.out .cell{
+  background:#fafcfb;border:1px solid var(--line);border-radius:12px;padding:8px 10px;
+}
+.out .cell.main{background:var(--accent2);border-color:#cfe2d8}
+.out .k{display:block;font-size:12px;color:var(--muted);font-weight:600;margin-bottom:2px}
+.out .cell.main .k{color:#2c6b4f}
+.out .v{font-size:23px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.3px;white-space:nowrap}
+.out .u{font-size:12px;color:var(--muted);font-weight:600;margin-inline-start:3px}
+.out .neg{color:var(--warn)}
+.out.wide{grid-template-columns:1fr}
+.add{
+  width:100%;border:1.5px dashed #c3d3ca;background:transparent;color:var(--accent);
+  font:inherit;font-size:15px;font-weight:700;padding:12px;border-radius:14px;margin:2px 0 10px
+}
+.hint{font-size:13px;color:var(--muted);margin:6px 4px 18px;text-align:center}
+.rowbtns{display:flex;gap:6px;margin:0 0 10px}
+.rowbtns button{
+  flex:1;border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-size:14px;
+  font-weight:700;padding:10px;border-radius:11px
+}
+.rowbtns button.danger{color:var(--warn);border-color:#f0d5d2}
+#storage-warn{display:none;background:#fff4e5;border:1px solid #f0d9b5;color:#7a4b00;
+  font-size:13px;padding:8px 10px;border-radius:10px;margin:8px 0}
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow"><h1>برامج المخزن</h1><span id="saved">اتحفظ ✓</span></div>
+  <nav id="tabs">
+    <button class="tab active" data-tab="sarf">الصرف</button>
+    <button class="tab" data-tab="boxes">العلب والكراتين</button>
+    <button class="tab" data-tab="caps">الغطا</button>
+    <button class="tab" data-tab="bal">أرصدة</button>
+  </nav>
+</header>
+<main>
+  <div id="storage-warn">المتصفح ده مش بيسمح بالحفظ، الأرقام هتضيع لما تقفل الصفحة.</div>
+
+  <section class="panel active" id="panel-sarf">
+    <div id="sarf-list"></div>
+    <button class="add" data-add="sarf">+ إضافة صنف</button>
+    <p class="hint">تكتب الرصيد اللي استلمته والصرف للصالة، والمتبقي في المخزن يطلع لوحده.</p>
+  </section>
+
+  <section class="panel" id="panel-boxes">
+    <div id="boxes-list"></div>
+    <button class="add" data-add="boxes">+ إضافة صنف</button>
+    <p class="hint">الأوردر والصرف بالعلب أو الكراتين، والراجع بيتخصم من المصروف، والفاضل يطلع بالقطع وبالعلب وبالكراتين.</p>
+  </section>
+
+  <section class="panel" id="panel-caps">
+    <div id="caps-list"></div>
+    <button class="add" data-add="caps">+ إضافة صنف</button>
+    <p class="hint">كرتونة الغطا ٣٣٠ افتراضيًا وبتتغير من الخانة. «اللي صنعوه» بتتكتب بالكراتين.</p>
+  </section>
+
+  <section class="panel" id="panel-bal">
+    <div id="bal-list"></div>
+    <button class="add" data-add="bal">+ إضافة صنف</button>
+    <p class="hint">الوارد والصادر، والمتبقي يطلع لوحده. ولو الصادر أكتر من الوارد بيقولك الفرق.</p>
+  </section>
+</main>
+<style>
+.pair{margin:0 0 8px}
+.pair .lbl{display:block;font-size:15px;font-weight:600;margin-bottom:4px}
+.pairfields{display:flex;gap:8px;width:100%}
+.pairfields label{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);font-weight:600;white-space:nowrap}
+.pairfields input{flex:1 1 0;width:0;min-width:0;font-size:18px;font-weight:700;text-align:center;border:1.5px solid var(--line);border-radius:11px;padding:8px 2px;font-variant-numeric:tabular-nums}
+.pairfields input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(15,81,50,.10)}
+body{overflow-x:hidden}
+.card{overflow:hidden}
+.out .cell.full{grid-column:1/-1}
+.out .sub2{display:block;font-size:12px;color:var(--muted);font-weight:600;margin-top:2px}
+</style>
+<script>
+(function(){
+'use strict';
+var KEY='ahmed-warehouse-v1';
+var U3=['قطعة','علبة','كرتونة'];
+var U2=['قطعة','كرتونة'];
+
+function uid(){return Math.random().toString(36).slice(2,9);}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function num(v){
+  var s=String(v==null?'':v)
+    .replace(/[\u0660-\u0669]/g,function(d){return String(d.charCodeAt(0)-0x0660);})
+    .replace(/[\u06F0-\u06F9]/g,function(d){return String(d.charCodeAt(0)-0x06F0);})
+    .replace(/,/g,'');
+  var n=parseFloat(s);return isFinite(n)?n:0;
+}
+function fmt(n){
+  if(!isFinite(n))n=0;
+  var neg=n<0; n=Math.abs(n);
+  var r=Math.round(n*100)/100;
+  var s=(Math.abs(r-Math.round(r))<1e-9)?String(Math.round(r)):r.toFixed(2);
+  var p=s.split('.');
+  p[0]=p[0].replace(/\B(?=(\d{3})+(?!\d))/g,',');
+  return (neg?'-':'')+p.join('.');
+}
+function toPieces(v,u,perBox,perCarton){
+  var n=num(v);
+  if(u==='علبة') return n*(num(perBox)||1);
+  if(u==='كرتونة') return n*(num(perCarton)||1);
+  return n;
+}
+function defState(){
+  function sarfItem(name,b,c){return {id:uid(),name:name,perBox:b,perCarton:c,recvV:'',recvU:'قطعة',issV:'',issU:'قطعة'};}
+  function boxItem(name,b,c){return {id:uid(),name:name,perBox:b,perCarton:c,orderV:'',orderU:'قطعة',issB:'',issC:'',retB:'',retC:''};}
+  function capItem(name,pc){return {id:uid(),name:name,capCarton:330,capPerPiece:1,prodCarton:pc,recvV:'',recvU:'قطعة',issV:'',issU:'قطعة',madeC:''};}
+  return {
+    sarf:{items:[sarfItem('مفتاح',30,360),sarfItem('بريزة',24,288)]},
+    boxes:{items:[boxItem('مفتاح',30,360),boxItem('بريزة',24,288)]},
+    caps:{items:[capItem('غطا مفتاح',360),capItem('غطا بريزة',288)]},
+    bal:{rows:[
+      {id:uid(),name:'علب المفتاح',in:'',out:''},
+      {id:uid(),name:'كرتون المفتاح',in:'',out:''},
+      {id:uid(),name:'علب البريزة',in:'',out:''},
+      {id:uid(),name:'كرتون البريزة',in:'',out:''}
+    ]}
+  };
+}
+var state=defState();
+var storageOK=true;
+
+function load(){
+  try{
+    var raw=localStorage.getItem(KEY);
+    if(!raw) return;
+    var o=JSON.parse(raw);
+    if(o && o.sarf && o.boxes && o.caps && o.bal &&
+       Array.isArray(o.sarf.items) && Array.isArray(o.boxes.items) &&
+       Array.isArray(o.caps.items) && Array.isArray(o.bal.rows)){ state=o; }
+  }catch(e){}
+}
+var saveTimer=null;
+function save(){
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(function(){
+    try{ localStorage.setItem(KEY,JSON.stringify(state)); flashSaved(); }
+    catch(e){ storageOK=false; document.getElementById('storage-warn').style.display='block'; }
+  },250);
+}
+function flashSaved(){
+  var s=document.getElementById('saved');
+  s.classList.add('on');
+  clearTimeout(flashSaved.t);
+  flashSaved.t=setTimeout(function(){s.classList.remove('on');},1200);
+}
+function findItem(tab,id){
+  if(tab==='bal'){ for(var i=0;i<state.bal.rows.length;i++){ if(state.bal.rows[i].id===id) return state.bal.rows[i]; } return null; }
+  var arr=state[tab].items;
+  for(var j=0;j<arr.length;j++){ if(arr[j].id===id) return arr[j]; }
+  return null;
+}
+function unitSel(field,u,units){
+  var h='<select data-field="'+field+'">';
+  for(var i=0;i<units.length;i++){ h+='<option'+(units[i]===u?' selected':'')+'>'+units[i]+'</option>'; }
+  return h+'</select>';
+}
+function setOut(card,key,text,neg){
+  var el=card.querySelector('[data-out="'+key+'"]');
+  if(!el) return;
+  el.textContent=text;
+  el.classList.toggle('neg',!!neg);
+}
+function setOut2(card,key,text){
+  var el=card.querySelector('[data-out="'+key+'"]');
+  if(el) el.textContent=text;
+}
+
+/* ---------- 1) الصرف ---------- */
+function sarfCard(it){
+  return '<div class="card" data-tab="sarf" data-id="'+it.id+'">'
+   +'<div class="card-head"><input class="name" data-field="name" value="'+esc(it.name)+'" aria-label="اسم الصنف"><button class="del" data-del="'+it.id+'" data-tab="sarf" aria-label="حذف الصنف">×</button></div>'
+   +'<div class="specs"><label>في العلبة <input type="number" min="0" step="any" data-field="perBox" value="'+esc(it.perBox)+'"></label>'
+   +'<label>في الكرتونة <input type="number" min="0" step="any" data-field="perCarton" value="'+esc(it.perCarton)+'"></label></div>'
+   +'<div class="row"><span class="lbl">الرصيد المستلم</span><div class="field"><input type="number" inputmode="decimal" step="any" data-field="recvV" value="'+esc(it.recvV)+'" placeholder="0">'+unitSel('recvU',it.recvU,U3)+'</div></div>'
+   +'<div class="row"><span class="lbl">المصروف للصالة</span><div class="field"><input type="number" inputmode="decimal" step="any" data-field="issV" value="'+esc(it.issV)+'" placeholder="0">'+unitSel('issU',it.issU,U3)+'</div></div>'
+   +'<div class="out">'
+   +'<div class="cell"><span class="k">إجمالي المصروف</span><span class="v" data-out="iss">0</span><span class="u">قطعة</span></div>'
+   +'<div class="cell main"><span class="k">المتبقي في المخزن</span><span class="v" data-out="rem">0</span><span class="u">قطعة</span></div>'
+   +'</div></div>';
+}
+function renderSarf(){
+  var h='';
+  for(var i=0;i<state.sarf.items.length;i++) h+=sarfCard(state.sarf.items[i]);
+  document.getElementById('sarf-list').innerHTML=h;
+  updSarf();
+}
+function updSarf(){
+  for(var i=0;i<state.sarf.items.length;i++){
+    var it=state.sarf.items[i];
+    var card=document.querySelector('#sarf-list .card[data-id="'+it.id+'"]');
+    if(!card) continue;
+    var recv=toPieces(it.recvV,it.recvU,it.perBox,it.perCarton);
+    var iss=toPieces(it.issV,it.issU,it.perBox,it.perCarton);
+    setOut(card,'iss',fmt(iss));
+    setOut(card,'rem',fmt(recv-iss),recv-iss<0);
+  }
+}
+
+/* ---------- 2) العلب والكراتين ---------- */
+function boxesCard(it){
+  return '<div class="card" data-tab="boxes" data-id="'+it.id+'">'
+   +'<div class="card-head"><input class="name" data-field="name" value="'+esc(it.name)+'" aria-label="اسم الصنف"><button class="del" data-del="'+it.id+'" data-tab="boxes" aria-label="حذف الصنف">×</button></div>'
+   +'<div class="specs"><label>في العلبة <input type="number" min="0" step="any" data-field="perBox" value="'+esc(it.perBox)+'"></label>'
+   +'<label>في الكرتونة <input type="number" min="0" step="any" data-field="perCarton" value="'+esc(it.perCarton)+'"></label></div>'
+   +'<div class="row"><span class="lbl">كمية الأوردر</span><div class="field"><input type="number" inputmode="decimal" step="any" data-field="orderV" value="'+esc(it.orderV)+'" placeholder="0">'+unitSel('orderU',it.orderU,U3)+'</div></div>'
+   +'<div class="pair"><span class="lbl">المصروف للصالة</span><div class="pairfields">'
+   +'<label>علب <input type="number" inputmode="decimal" step="any" data-field="issB" value="'+esc(it.issB)+'" placeholder="0"></label>'
+   +'<label>كراتين <input type="number" inputmode="decimal" step="any" data-field="issC" value="'+esc(it.issC)+'" placeholder="0"></label>'
+   +'</div></div>'
+   +'<div class="pair"><span class="lbl">الراجع منهم</span><div class="pairfields">'
+   +'<label>علب <input type="number" inputmode="decimal" step="any" data-field="retB" value="'+esc(it.retB)+'" placeholder="0"></label>'
+   +'<label>كراتين <input type="number" inputmode="decimal" step="any" data-field="retC" value="'+esc(it.retC)+'" placeholder="0"></label>'
+   +'</div></div>'
+   +'<div class="out">'
+   +'<div class="cell"><span class="k">إجمالي المصروف</span><span class="v" data-out="iss">0</span><span class="u">قطعة</span></div>'
+   +'<div class="cell"><span class="k">الراجع منهم</span><span class="v" data-out="ret">0</span><span class="u">قطعة</span></div>'
+   +'<div class="cell main full"><span class="k">المتبقي من الأوردر</span><span class="v" data-out="rem">0</span><span class="u">قطعة</span></div>'
+   +'<div class="cell"><span class="k">المتبقي بالعلب</span><span class="v" data-out="remB">0</span><span class="u">علبة</span></div>'
+   +'<div class="cell"><span class="k">المتبقي بالكراتين</span><span class="v" data-out="remC">0</span><span class="u">كرتونة</span></div>'
+   +'</div></div>';
+}
+function renderBoxes(){
+  var h='';
+  for(var i=0;i<state.boxes.items.length;i++) h+=boxesCard(state.boxes.items[i]);
+  document.getElementById('boxes-list').innerHTML=h;
+  updBoxes();
+}
+function updBoxes(){
+  for(var i=0;i<state.boxes.items.length;i++){
+    var it=state.boxes.items[i];
+    var card=document.querySelector('#boxes-list .card[data-id="'+it.id+'"]');
+    if(!card) continue;
+    var order=toPieces(it.orderV,it.orderU,it.perBox,it.perCarton);
+    var iss=num(it.issB)*(num(it.perBox)||1)+num(it.issC)*(num(it.perCarton)||1);
+    var ret=num(it.retB)*(num(it.perBox)||1)+num(it.retC)*(num(it.perCarton)||1);
+    var net=iss-ret;
+    var rem=order-net;
+    setOut(card,'iss',fmt(iss));
+    setOut(card,'ret',fmt(ret));
+    setOut(card,'rem',fmt(rem),rem<0);
+    setOut(card,'remB',fmt(rem/(num(it.perBox)||1)),rem<0);
+    setOut(card,'remC',fmt(rem/(num(it.perCarton)||1)),rem<0);
+  }
+}
+
+/* ---------- 3) الغطا ---------- */
+function capsCard(it){
+  return '<div class="card" data-tab="caps" data-id="'+it.id+'">'
+   +'<div class="card-head"><input class="name" data-field="name" value="'+esc(it.name)+'" aria-label="اسم الصنف"><button class="del" data-del="'+it.id+'" data-tab="caps" aria-label="حذف الصنف">×</button></div>'
+   +'<div class="specs"><label>غطا في الكرتونة <input type="number" min="0" step="any" data-field="capCarton" value="'+esc(it.capCarton)+'"></label>'
+   +'<label>غطا للقطعة <input type="number" min="0" step="any" data-field="capPerPiece" value="'+esc(it.capPerPiece)+'"></label>'
+   +'<label>قطعة في الكرتونة <input type="number" min="0" step="any" data-field="prodCarton" value="'+esc(it.prodCarton)+'"></label></div>'
+   +'<div class="row"><span class="lbl">الرصيد المستلم</span><div class="field"><input type="number" inputmode="decimal" step="any" data-field="recvV" value="'+esc(it.recvV)+'" placeholder="0">'+unitSel('recvU',it.recvU,U2)+'</div></div>'
+   +'<div class="row"><span class="lbl">المصروف للصالة</span><div class="field"><input type="number" inputmode="decimal" step="any" data-field="issV" value="'+esc(it.issV)+'" placeholder="0">'+unitSel('issU',it.issU,U2)+'</div></div>'
+   +'<div class="row"><span class="lbl">اللي صنعوه</span><div class="field"><input type="number" inputmode="decimal" step="any" data-field="madeC" value="'+esc(it.madeC)+'" placeholder="0"><span class="u" style="align-self:center;font-size:13px;color:var(--muted);font-weight:600">كرتونة</span></div></div>'
+   +'<div class="out">'
+   +'<div class="cell main"><span class="k">المتبقي في المخزن</span><span class="v" data-out="store">0</span><span class="u">قطعة</span></div>'
+   +'<div class="cell"><span class="k">المفروض ينتجوه</span><span class="v" data-out="exp">0</span><span class="u">قطعة</span><span class="sub2" data-out="expC"></span></div>'
+   +'<div class="cell"><span class="k">اللي صنعوه</span><span class="v" data-out="made">0</span><span class="u">قطعة</span></div>'
+   +'<div class="cell main"><span class="k">المتبقي عندهم في الصالة</span><span class="v" data-out="hall">0</span><span class="u">قطعة</span><span class="sub2" data-out="hallC"></span></div>'
+   +'</div></div>';
+}
+function renderCaps(){
+  var h='';
+  for(var i=0;i<state.caps.items.length;i++) h+=capsCard(state.caps.items[i]);
+  document.getElementById('caps-list').innerHTML=h;
+  updCaps();
+}
+function updCaps(){
+  for(var i=0;i<state.caps.items.length;i++){
+    var it=state.caps.items[i];
+    var card=document.querySelector('#caps-list .card[data-id="'+it.id+'"]');
+    if(!card) continue;
+    var cc=num(it.capCarton)||1, pc=num(it.prodCarton)||1, per=num(it.capPerPiece);
+    var recv=toPieces(it.recvV,it.recvU,cc,cc);
+    var iss=toPieces(it.issV,it.issU,cc,cc);
+    var exp=per>0?iss/per:0;
+    var made=num(it.madeC)*pc;
+    var hall=exp-made;
+    var store=recv-iss;
+    setOut(card,'store',fmt(store),store<0);
+    setOut(card,'exp',fmt(exp));
+    setOut2(card,'expC','('+fmt(exp/pc)+' كرتونة)');
+    setOut(card,'made',fmt(made));
+    setOut(card,'hall',fmt(hall),hall<0);
+    setOut2(card,'hallC','('+fmt(hall/pc)+' كرتونة)');
+  }
+}
+
+/* ---------- 4) أرصدة ---------- */
+function balCard(r){
+  return '<div class="card" data-tab="bal" data-id="'+r.id+'">'
+   +'<div class="card-head"><input class="name" data-field="name" value="'+esc(r.name)+'" aria-label="اسم الصنف"><button class="del" data-del="'+r.id+'" data-tab="bal" aria-label="حذف الصنف">×</button></div>'
+   +'<div class="row"><span class="lbl">الوارد</span><div class="field"><input type="number" inputmode="decimal" step="any" data-field="in" value="'+esc(r.in)+'" placeholder="0"></div></div>'
+   +'<div class="row"><span class="lbl">الصادر</span><div class="field"><input type="number" inputmode="decimal" step="any" data-field="out" value="'+esc(r.out)+'" placeholder="0"></div></div>'
+   +'<div class="out wide"><div class="cell main"><span class="k">المتبقي</span><span class="v" data-out="rem">0</span></div></div>'
+   +'<div class="rowbtns"><button data-reset="'+r.id+'">تصفير</button></div>'
+   +'</div>';
+}
+function renderBal(){
+  var h='';
+  for(var i=0;i<state.bal.rows.length;i++) h+=balCard(state.bal.rows[i]);
+  document.getElementById('bal-list').innerHTML=h;
+  updBal();
+}
+function updBal(){
+  for(var i=0;i<state.bal.rows.length;i++){
+    var r=state.bal.rows[i];
+    var card=document.querySelector('#bal-list .card[data-id="'+r.id+'"]');
+    if(!card) continue;
+    var rem=num(r.in)-num(r.out);
+    setOut(card,'rem',fmt(rem),rem<0);
+  }
+}
+
+/* ---------- تشغيل ---------- */
+function upd(tab){
+  if(tab==='sarf') updSarf();
+  else if(tab==='boxes') updBoxes();
+  else if(tab==='caps') updCaps();
+  else updBal();
+}
+function render(tab){
+  if(tab==='sarf') renderSarf();
+  else if(tab==='boxes') renderBoxes();
+  else if(tab==='caps') renderCaps();
+  else renderBal();
+}
+function addItem(tab){
+  if(tab==='sarf'){
+    state.sarf.items.push({id:uid(),name:'صنف جديد',perBox:30,perCarton:360,recvV:'',recvU:'قطعة',issV:'',issU:'قطعة'});
+  }else if(tab==='boxes'){
+    state.boxes.items.push({id:uid(),name:'صنف جديد',perBox:30,perCarton:360,orderV:'',orderU:'قطعة',issB:'',issC:'',retB:'',retC:''});
+  }else if(tab==='caps'){
+    state.caps.items.push({id:uid(),name:'غطا جديد',capCarton:330,capPerPiece:1,prodCarton:360,recvV:'',recvU:'قطعة',issV:'',issU:'قطعة',madeC:''});
+  }else{
+    state.bal.rows.push({id:uid(),name:'صنف جديد',in:'',out:''});
+  }
+  render(tab); save();
+  var cards=document.querySelectorAll('#panel-'+tab+' .card');
+  var last=cards[cards.length-1];
+  if(last){ var inp=last.querySelector('input.name'); if(inp){ inp.focus(); inp.select(); } }
+}
+function showTab(tab){
+  if(['sarf','boxes','caps','bal'].indexOf(tab)<0) tab='sarf';
+  var tabs=document.querySelectorAll('.tab');
+  for(var i=0;i<tabs.length;i++) tabs[i].classList.toggle('active',tabs[i].dataset.tab===tab);
+  var panels=document.querySelectorAll('.panel');
+  for(var j=0;j<panels.length;j++) panels[j].classList.toggle('active',panels[j].id==='panel-'+tab);
+  try{ history.replaceState(null,'','#'+tab); }catch(e){}
+  window.scrollTo(0,0);
+}
+function onEdit(e){
+  var el=e.target;
+  var f=el && el.getAttribute && el.getAttribute('data-field');
+  if(!f) return;
+  var card=el.closest ? el.closest('.card') : null;
+  if(!card) return;
+  var tab=card.getAttribute('data-tab');
+  var id=card.getAttribute('data-id');
+  var item=findItem(tab,id);
+  if(!item) return;
+  item[f]=el.value;
+  upd(tab);
+  save();
+}
+document.addEventListener('input',onEdit);
+document.addEventListener('change',onEdit);
+document.addEventListener('click',function(e){
+  var t=e.target;
+  if(!t || !t.closest) return;
+  var tabBtn=t.closest('.tab');
+  if(tabBtn){ showTab(tabBtn.dataset.tab); return; }
+  var addBtn=t.closest('[data-add]');
+  if(addBtn){ addItem(addBtn.getAttribute('data-add')); return; }
+  var delBtn=t.closest('[data-del]');
+  if(delBtn){
+    var dtab=delBtn.getAttribute('data-tab'), did=delBtn.getAttribute('data-del');
+    var arr=(dtab==='bal')?state.bal.rows:state[dtab].items;
+    if(arr.length<=1){ return; }
+    if(!confirm('تحذف الصنف ده؟')) return;
+    for(var i=0;i<arr.length;i++){ if(arr[i].id===did){ arr.splice(i,1); break; } }
+    render(dtab); save(); return;
+  }
+  var rst=t.closest('[data-reset]');
+  if(rst){
+    var rid=rst.getAttribute('data-reset');
+    for(var k=0;k<state.bal.rows.length;k++){
+      if(state.bal.rows[k].id===rid){ state.bal.rows[k].in=''; state.bal.rows[k].out=''; break; }
+    }
+    renderBal(); save(); return;
+  }
+});
+window.addEventListener('pagehide',function(){
+  try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){}
+});
+document.addEventListener('visibilitychange',function(){
+  if(document.hidden){ try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){} }
+});
+load();
+if(!storageOK) document.getElementById('storage-warn').style.display='block';
+renderSarf(); renderBoxes(); renderCaps(); renderBal();
+showTab((location.hash||'#sarf').slice(1));
+})();
+</script>
+</body>
+</html>

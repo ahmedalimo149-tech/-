@@ -1,0 +1,6 @@
+{
+  "name": "برامج المخزن — نظام إدارة المخزن والصالة",
+  "description": "منصة سحابية لإدارة مخزن الشركة وصالة الإنتاج: الصرف، العلب والكراتين، الغطا، الأرصدة، وسجل الحركات اليومية.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

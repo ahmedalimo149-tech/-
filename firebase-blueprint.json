@@ -1,0 +1,216 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user private profile storing active company selection and PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 200 },
+        "activeCompanyId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "UserMembership": {
+      "title": "UserMembership",
+      "description": "Index of companies a user belongs to.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["owner", "manager", "storekeeper", "viewer"] },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "companyName", "role", "status", "joinedAt", "updatedAt"]
+    },
+    "Company": {
+      "title": "Company",
+      "description": "Company workspace holding warehouse and production floor data.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "ownerId", "createdAt", "updatedAt"]
+    },
+    "CompanyMember": {
+      "title": "CompanyMember",
+      "description": "Role-based member record inside a company without sensitive PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["owner", "manager", "storekeeper", "viewer"] },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "inviteCode": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "status", "joinedAt", "updatedAt"]
+    },
+    "CompanyInvite": {
+      "title": "CompanyInvite",
+      "description": "Single-use invite code to join a company with a specific role.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["manager", "storekeeper", "viewer"] },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["open", "used", "revoked"] },
+        "usedBy": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "companyName", "role", "createdBy", "status", "createdAt", "updatedAt"]
+    },
+    "CompanyClient": {
+      "title": "CompanyClient",
+      "description": "Factory client account (Shin Tech, Al-Rayes) isolating raw materials and packaging warehouse.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "sortOrder": { "type": "number" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "sortOrder", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "RawItem": {
+      "title": "RawItem",
+      "description": "Client-scoped raw material item categorized as semi-finished, supplies, or packaging, with minAlert, returns, and scrap tracking.",
+      "type": "object",
+      "properties": {
+        "clientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["semi", "supplies", "packaging"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "unit": { "type": "string", "enum": ["قطعة", "علبة", "كرتونة"] },
+        "perBox": { "type": "number" },
+        "perCarton": { "type": "number" },
+        "totalInPieces": { "type": "number" },
+        "totalOutPieces": { "type": "number" },
+        "totalReturnPieces": { "type": "number" },
+        "totalScrapPieces": { "type": "number" },
+        "currentPieces": { "type": "number" },
+        "minAlert": { "type": "number" },
+        "sortOrder": { "type": "number" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clientId", "category", "name", "unit", "perBox", "perCarton", "totalInPieces", "totalOutPieces", "currentPieces", "sortOrder", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "FinishedProduct": {
+      "title": "FinishedProduct",
+      "description": "Packaging warehouse finished product with view-only balance, optional BOM recipe, returns, and scrap tracking.",
+      "type": "object",
+      "properties": {
+        "clientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "perBox": { "type": "number" },
+        "perCarton": { "type": "number" },
+        "totalProducedPieces": { "type": "number" },
+        "totalLoadedPieces": { "type": "number" },
+        "totalReturnedPieces": { "type": "number" },
+        "totalScrapPieces": { "type": "number" },
+        "currentStockPieces": { "type": "number" },
+        "recipe": { "type": "array" },
+        "sortOrder": { "type": "number" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clientId", "name", "perBox", "perCarton", "totalProducedPieces", "totalLoadedPieces", "currentStockPieces", "sortOrder", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "FinishedLog": {
+      "title": "FinishedLog",
+      "description": "Immutable daily receipt from hall, direct loading deduction, client return, or scrap for packaging warehouse.",
+      "type": "object",
+      "properties": {
+        "clientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "logType": { "type": "string", "enum": ["production", "loading", "return", "scrap"] },
+        "qtyInput": { "type": "number" },
+        "unit": { "type": "string", "enum": ["قطعة", "علبة", "كرتونة"] },
+        "piecesCount": { "type": "number" },
+        "workDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "note": { "type": "string", "maxLength": 240 },
+        "actorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clientId", "productId", "productName", "logType", "qtyInput", "unit", "piecesCount", "workDate", "note", "actorId", "actorName", "createdAt"]
+    },
+    "StockMovement": {
+      "title": "StockMovement",
+      "description": "Immutable warehouse and production floor movement audit entry.",
+      "type": "object",
+      "properties": {
+        "clientId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "category": { "type": "string", "enum": ["semi", "supplies", "packaging", "finished"] },
+        "module": { "type": "string", "enum": ["raw", "finished"] },
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "actionType": { "type": "string", "enum": ["receive", "issue", "return", "scrap", "produce", "loading", "create"] },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "deltaPieces": { "type": "number" },
+        "note": { "type": "string", "maxLength": 240 },
+        "actorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["module", "itemId", "itemName", "actionType", "summary", "deltaPieces", "note", "actorId", "actorName", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles isolated to the owner."
+    },
+    "/userWorkspaces/{userId}/memberships/{companyId}": {
+      "schema": { "$ref": "#/entities/UserMembership" },
+      "description": "User's active and past company memberships."
+    },
+    "/companies/{companyId}": {
+      "schema": { "$ref": "#/entities/Company" },
+      "description": "Company workspace root documents."
+    },
+    "/companies/{companyId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/CompanyMember" },
+      "description": "Authoritative RBAC membership list for a company."
+    },
+    "/invites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/CompanyInvite" },
+      "description": "Single-use invite codes for joining a company."
+    },
+    "/companies/{companyId}/clients/{clientId}": {
+      "schema": { "$ref": "#/entities/CompanyClient" },
+      "description": "Clients within a company (Shin Tech, Al-Rayes)."
+    },
+    "/companies/{companyId}/rawItems/{itemId}": {
+      "schema": { "$ref": "#/entities/RawItem" },
+      "description": "Unified client-scoped raw materials across semi-finished, supplies, and packaging."
+    },
+    "/companies/{companyId}/finishedProducts/{productId}": {
+      "schema": { "$ref": "#/entities/FinishedProduct" },
+      "description": "Packaging warehouse finished goods per client with view-only balance and optional BOM recipe."
+    },
+    "/companies/{companyId}/finishedLogs/{logId}": {
+      "schema": { "$ref": "#/entities/FinishedLog" },
+      "description": "Immutable day-by-day production receipts, loading deductions, client returns, and scrap."
+    },
+    "/companies/{companyId}/movements/{movementId}": {
+      "schema": { "$ref": "#/entities/StockMovement" },
+      "description": "Immutable movement audit log entries per company."
+    }
+  }
+}
